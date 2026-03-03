@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Enable — Deep Technical Architecture</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=DM+Sans:wght@400;500;600&display=swap');
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#0a0c10;--s1:#111318;--s2:#181c24;--bd:#22283a;
+  --blue:#3b82f6;--indigo:#6366f1;--green:#22d3a0;--pink:#f472b6;
+  --orange:#fb923c;--yellow:#fbbf24;--red:#f87171;
+  --text:#e2e8f4;--muted:#5a6380;
+  --mono:'JetBrains Mono',monospace;--sans:'DM Sans',sans-serif;
+}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);padding:22px 20px 60px;min-height:100vh}
+
+.hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;padding-bottom:14px;border-bottom:1px solid var(--bd);flex-wrap:wrap;gap:10px}
+.hdr-l{display:flex;align-items:center;gap:12px}
+.logo{width:38px;height:38px;background:linear-gradient(135deg,var(--blue),var(--indigo));border-radius:9px;display:flex;align-items:center;justify-content:center;font:700 16px/1 var(--mono);color:#fff;flex-shrink:0}
+.hdr-title{font-size:17px;font-weight:600;letter-spacing:-.3px}
+.hdr-sub{font-size:11px;color:var(--muted);font-family:var(--mono);margin-top:2px}
+.badge{background:var(--s2);border:1px solid var(--bd);padding:4px 12px;border-radius:20px;font:11px/1 var(--mono);color:var(--green);display:flex;align-items:center;gap:6px}
+.badge::before{content:'';width:6px;height:6px;background:var(--green);border-radius:50%;animation:blink 2s infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.3}}
+
+.tabs{display:flex;gap:3px;margin-bottom:14px;background:var(--s1);border:1px solid var(--bd);padding:4px;border-radius:9px;width:fit-content;flex-wrap:wrap}
+.tab{padding:6px 15px;border-radius:6px;font:12px/1 var(--mono);cursor:pointer;color:var(--muted);border:none;background:transparent;transition:.18s;white-space:nowrap}
+.tab.active{background:var(--s2);color:var(--text);border:1px solid var(--bd)}
+.tab:hover:not(.active){color:var(--text)}
+
+.legend{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:14px}
+.li{display:flex;align-items:center;gap:6px;background:var(--s1);border:1px solid var(--bd);padding:4px 11px;border-radius:6px;font:11px/1 var(--mono);color:var(--muted)}
+.dot{width:8px;height:8px;border-radius:2px;flex-shrink:0}
+
+.ctrl{display:flex;gap:7px;margin-bottom:14px;flex-wrap:wrap;align-items:center}
+.btn{background:var(--s2);border:1px solid var(--bd);color:var(--text);padding:6px 13px;border-radius:7px;font:11px/1 var(--mono);cursor:pointer;transition:.18s;user-select:none}
+.btn:hover{background:var(--bd);border-color:var(--blue);color:var(--blue)}
+.btn.primary{background:linear-gradient(135deg,var(--blue),var(--indigo));border:none;color:#fff}
+.btn.primary:hover{opacity:.85;color:#fff;border-color:transparent}
+.zinfo{font:11px/1 var(--mono);color:var(--muted);min-width:42px}
+
+.panel{display:none}.panel.active{display:block}
+.wrap{background:var(--s1);border:1px solid var(--bd);border-radius:13px;overflow:hidden;position:relative;height:660px;cursor:grab}
+.wrap.grabbing{cursor:grabbing}
+.wlabel{position:absolute;top:11px;right:15px;font:10px/1 var(--mono);color:var(--muted);letter-spacing:1.5px;z-index:10;pointer-events:none}
+.hint{position:absolute;bottom:11px;left:15px;font:10px/1 var(--mono);color:var(--muted);opacity:.45;pointer-events:none;z-index:10}
+.canvas{position:absolute;top:0;left:0;transform-origin:0 0;will-change:transform;padding:40px 40px 60px}
+
+.ftr{margin-top:14px;display:flex;justify-content:space-between;font:11px/1 var(--mono);color:var(--muted);flex-wrap:wrap;gap:8px}
+.toast{position:fixed;bottom:22px;right:22px;background:var(--green);color:#031a10;padding:9px 15px;border-radius:8px;font:600 12px/1 var(--mono);transform:translateY(60px);opacity:0;transition:all .3s cubic-bezier(.34,1.56,.64,1);pointer-events:none;z-index:999}
+.toast.show{transform:translateY(0);opacity:1}
+
+/* ─── Node styles ─────────────────────────────────────── */
+.diagram{position:relative}
+.node{position:absolute;border-radius:8px;padding:9px 13px;font:12px/1.45 var(--mono);white-space:pre-line;text-align:center;box-shadow:0 2px 12px rgba(0,0,0,.4)}
+.node.nav{background:#0f1d3a;border:2px solid var(--blue);color:#93c5fd}
+.node.screen{background:#0a2018;border:2px solid var(--green);color:#6ee7c7}
+.node.service{background:#15123a;border:2px solid var(--indigo);color:#c4b5fd}
+.node.native{background:#2a0f28;border:2px solid var(--pink);color:#fbcfe8}
+.node.state{background:#241808;border:2px solid var(--orange);color:#fed7aa}
+.node.cloud{background:#241e04;border:2px solid var(--yellow);color:#fde68a}
+.node.expected{background:#2a0a0a;border:2px dashed var(--red);color:#fca5a5}
+.node.root{background:#111827;border:3px solid var(--blue);color:#fff;font-weight:600}
+.node.jwt{background:#1a1600;border:2px solid var(--yellow);color:#fde68a}
+
+svg.arrows{position:absolute;top:0;left:0;overflow:visible;pointer-events:none}
+svg.arrows line,svg.arrows path{stroke:#3b82f6;stroke-width:1.5;fill:none;marker-end:url(#arr)}
+svg.arrows .dashed{stroke-dasharray:5 4;stroke:var(--red)}
+svg.arrows .green-arr{stroke:var(--green)}
+svg.arrows .yellow-arr{stroke:var(--yellow)}
+
+/* subgraph labels */
+.sg{position:absolute;border-radius:10px;border:1px solid;pointer-events:none}
+.sg-label{position:absolute;top:-11px;left:14px;font:600 10px/1 var(--mono);letter-spacing:1px;padding:2px 8px;border-radius:4px}
+.sg.nav-sg{border-color:#3b82f640;background:#3b82f608}
+.sg.nav-sg .sg-label{background:#0f1d3a;color:#93c5fd}
+.sg.screen-sg{border-color:#22d3a040;background:#22d3a008}
+.sg.screen-sg .sg-label{background:#0a2018;color:#6ee7c7}
+.sg.service-sg{border-color:#6366f140;background:#6366f108}
+.sg.service-sg .sg-label{background:#15123a;color:#c4b5fd}
+.sg.native-sg{border-color:#f472b640;background:#f472b608}
+.sg.native-sg .sg-label{background:#2a0f28;color:#fbcfe8}
+.sg.state-sg{border-color:#fb923c40;background:#fb923c08}
+.sg.state-sg .sg-label{background:#241808;color:#fed7aa}
+.sg.cloud-sg{border-color:#fbbf2440;background:#fbbf2408}
+.sg.cloud-sg .sg-label{background:#241e04;color:#fde68a}
+.sg.expected-sg{border-color:#f8717140;background:#f8717108}
+.sg.expected-sg .sg-label{background:#2a0a0a;color:#fca5a5}
+</style>
+</head>
+<body>
+
+<div class="hdr">
+  <div class="hdr-l">
+    <div class="logo">E</div>
+    <div>
+      <div class="hdr-title">Enable — Deep Technical Architecture</div>
+      <div class="hdr-sub">For Backend Developer · React Native · FastAPI · PostgreSQL</div>
+    </div>
+  </div>
+  <div class="badge">v1.3 · backend handoff</div>
+</div>
+
+<div class="tabs">
+  <button class="tab active" onclick="switchTab('full',this)">Full Architecture</button>
+  <button class="tab" onclick="switchTab('auth',this)">Auth and User Flow</button>
+  <button class="tab" onclick="switchTab('fitting',this)">Fitting Mode</button>
+  <button class="tab" onclick="switchTab('audio',this)">Audio DSP</button>
+  <button class="tab" onclick="switchTab('api',this)">API Endpoints</button>
+</div>
+
+<div class="legend">
+  <div class="li"><div class="dot" style="background:#3b82f6"></div>Navigation</div>
+  <div class="li"><div class="dot" style="background:#22d3a0"></div>Screens</div>
+  <div class="li"><div class="dot" style="background:#6366f1"></div>Services / DSP</div>
+  <div class="li"><div class="dot" style="background:#f472b6"></div>Native Android</div>
+  <div class="li"><div class="dot" style="background:#fb923c"></div>State / Storage</div>
+  <div class="li"><div class="dot" style="background:#fbbf24"></div>Cloud Backend</div>
+  <div class="li"><div class="dot" style="background:#f87171"></div>Expected / Pending</div>
+</div>
+
+<div class="ctrl">
+  <button class="btn primary" onclick="copyMermaid()">Copy Mermaid</button>
+  <button class="btn" onclick="zoomIn()">+ Zoom In</button>
+  <button class="btn" onclick="zoomOut()">- Zoom Out</button>
+  <button class="btn" onclick="fitScreen()">Fit Screen</button>
+  <button class="btn" onclick="resetView()">Reset</button>
+  <span class="zinfo" id="zinfo">100%</span>
+</div>
+
+<!-- ══════════════ FULL ARCHITECTURE ══════════════ -->
+<div id="panel-full" class="panel active">
+<div class="wrap" id="wrap-full">
+  <div class="wlabel">FULL ARCHITECTURE</div>
+  <div class="canvas" id="canvas-full">
+  <div class="diagram" id="diag-full" style="width:1800px;height:1400px">
+
+    <!-- Subgraph: Navigation -->
+    <div class="sg nav-sg" style="left:600px;top:80px;width:520px;height:200px"><div class="sg-label">NAVIGATION LAYER</div></div>
+    <!-- Subgraph: Screens -->
+    <div class="sg screen-sg" style="left:20px;top:330px;width:760px;height:260px"><div class="sg-label">SCREEN LAYER</div></div>
+    <!-- Subgraph: Services -->
+    <div class="sg service-sg" style="left:20px;top:640px;width:600px;height:200px"><div class="sg-label">SERVICE LAYER — AUDIO DSP</div></div>
+    <!-- Subgraph: Native -->
+    <div class="sg native-sg" style="left:20px;top:890px;width:760px;height:200px"><div class="sg-label">NATIVE BRIDGE — ANDROID KOTLIN</div></div>
+    <!-- Subgraph: State -->
+    <div class="sg state-sg" style="left:640px;top:640px;width:360px;height:120px"><div class="sg-label">STATE AND STORAGE</div></div>
+    <!-- Subgraph: Cloud -->
+    <div class="sg cloud-sg" style="left:800px;top:330px;width:960px;height:530px"><div class="sg-label">CLOUD BACKEND — FastAPI + PostgreSQL</div></div>
+    <!-- Subgraph: Expected -->
+    <div class="sg expected-sg" style="left:800px;top:900px;width:960px;height:180px"><div class="sg-label">EXPECTED — BACKEND NEEDS TO BUILD</div></div>
+
+    <!-- Root -->
+    <div class="node root" style="left:740px;top:10px;width:320px" id="n-RN">Enable — React Native<br>Mobile App<br>Android · Kotlin · TypeScript</div>
+
+    <!-- Nav nodes -->
+    <div class="node nav" style="left:620px;top:110px;width:240px" id="n-ROOT">RootNavigator<br>checks token on boot</div>
+    <div class="node nav" style="left:620px;top:200px;width:200px" id="n-MAIN">MainAppNavigator</div>
+    <div class="node nav" style="left:880px;top:200px;width:200px" id="n-AUTH">AuthNavigator</div>
+    <div class="node nav" style="left:620px;top:270px;width:340px" id="n-TABS">BottomTabNavigator<br>AssistedHearing active · others disabled</div>
+
+    <!-- Screen nodes -->
+    <div class="node screen" style="left:30px;top:350px;width:180px" id="n-DASH">Dashboard<br>Entry hub</div>
+    <div class="node screen" style="left:230px;top:350px;width:200px" id="n-ASSISTED">AssistedHearing<br>Volume · Pitch · Noise<br>Start/Stop Audio</div>
+    <div class="node screen" style="left:450px;top:350px;width:200px" id="n-FITTING">AudiologistFittingMode<br>OTP gate<br>12 screens per ear</div>
+    <div class="node screen" style="left:30px;top:490px;width:200px" id="n-ADS">AudioDeviceSettings<br>Input / Output routing<br>Live device detection</div>
+    <div class="node screen" style="left:250px;top:490px;width:180px" id="n-LOGIN">Login<br>POST /auth/token<br>OAuth2 form-urlencoded</div>
+    <div class="node screen" style="left:450px;top:490px;width:180px" id="n-REG">Register<br>POST /auth/register<br>Roles: patient / audiologist</div>
+    <div class="node screen" style="left:650px;top:490px;width:140px" id="n-FP">ForgotPassword<br>POST /auth/forgot</div>
+
+    <!-- Services -->
+    <div class="node service" style="left:30px;top:660px;width:220px" id="n-SW">SwitchboardService<br>Audio Graph Engine<br>create/start/stop/destroy</div>
+    <div class="node service" style="left:270px;top:660px;width:160px" id="n-VC">VolumeControlAPI<br>0–100% system vol<br>HW button sync</div>
+    <div class="node service" style="left:30px;top:760px;width:180px" id="n-PC">PitchControlAPI<br>±12 semitones<br>dB = st × 0.25</div>
+    <div class="node service" style="left:230px;top:760px;width:190px" id="n-AR">AudioRoutingAPI<br>BT SCO management<br>Fallback on disconnect</div>
+    <div class="node state" style="left:440px;top:660px;width:200px" id="n-STORE">AudioDeviceStorage<br>AsyncStorage persist<br>output/input device prefs</div>
+
+    <!-- State -->
+    <div class="node state" style="left:650px;top:660px;width:180px" id="n-CTX">AuthContext<br>user · token · session<br>setup mode</div>
+    <div class="node state" style="left:850px;top:660px;width:140px" id="n-ASYNC">AsyncStorage<br>JWT token<br>device prefs</div>
+
+    <!-- JWT -->
+    <div class="node jwt" style="left:660px;top:790px;width:160px" id="n-JWT">JWT Access Token<br>project_id encoded<br>Expiry: 24h / 30d</div>
+
+    <!-- Native -->
+    <div class="node native" style="left:30px;top:910px;width:200px" id="n-SDK">SwitchboardSDK.aar<br>Native Module<br>App ID: 693c6327...</div>
+    <div class="node native" style="left:250px;top:910px;width:180px" id="n-NVC">VolumeControlModule<br>AudioManager<br>BroadcastReceiver</div>
+    <div class="node native" style="left:450px;top:910px;width:190px" id="n-NPC">PitchControlModule<br>@Volatile pitchRatio<br>nearest-neighbour shift</div>
+    <div class="node native" style="left:30px;top:1020px;width:190px" id="n-NAR">AudioRoutingModule<br>Bluetooth SCO<br>headset detection</div>
+    <div class="node native" style="left:250px;top:1020px;width:220px" id="n-NSW">SwitchboardModule<br>processAudio loop<br>reads pitchRatio · applies EQ/MPO</div>
+
+    <!-- Cloud -->
+    <div class="node cloud" style="left:820px;top:355px;width:260px" id="n-GW">REST API Gateway<br>test-services.capemedtech.com<br>X-Project-Api-Key required</div>
+    <div class="node cloud" style="left:820px;top:460px;width:220px" id="n-AUTHSVC">Auth Service<br>OAuth2 + JWT<br>register · login · forgot</div>
+    <div class="node cloud" style="left:1060px;top:460px;width:200px" id="n-USERSVC">User Service<br>GET/PUT /users/me<br>profile + roles</div>
+    <div class="node cloud" style="left:1280px;top:460px;width:220px" id="n-AUDIOSVC">Audiologist Service<br>search · send-otp<br>verify-otp · invite</div>
+    <div class="node cloud" style="left:820px;top:570px;width:180px" id="n-OTPSVC">OTP Service<br>6-digit code<br>Redis TTL: 300s</div>
+    <div class="node cloud" style="left:1020px;top:570px;width:200px" id="n-FITSVC">Fitting Service<br>save · get · history<br>lock · audit</div>
+    <div class="node cloud" style="left:1240px;top:570px;width:180px" id="n-SETTINGSVC">Settings Service<br>GET/PUT /settings<br>lang · mic · theme</div>
+    <div class="node cloud" style="left:820px;top:700px;width:160px" id="n-REDIS">Redis<br>OTP sessions<br>rate limiting</div>
+    <div class="node cloud" style="left:1000px;top:700px;width:200px" id="n-PG">PostgreSQL<br>users · audiologists<br>fittings · settings · audit</div>
+
+    <!-- Expected -->
+    <div class="node expected" style="left:820px;top:920px;width:220px" id="n-E1">POST /fitting/save<br>patientId · audiologistId<br>leftEar: gains/mpo/compression<br>rightEar: same · locked</div>
+    <div class="node expected" style="left:1060px;top:920px;width:200px" id="n-E2">GET /fitting/patient/:id<br>latest locked fitting<br>restore DSP on launch</div>
+    <div class="node expected" style="left:1280px;top:920px;width:200px" id="n-E3">POST /fitting/audit<br>every param change<br>audiologistId · old · new</div>
+    <div class="node expected" style="left:820px;top:1040px;width:200px" id="n-E4">POST /notifications/push<br>fitting complete<br>OTP expiry warning</div>
+
+    <svg class="arrows" style="width:1800px;height:1400px">
+      <defs>
+        <marker id="arr" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+          <path d="M0,0 L0,6 L8,3 z" fill="#3b82f6"/>
+        </marker>
+        <marker id="arr-g" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+          <path d="M0,0 L0,6 L8,3 z" fill="#22d3a0"/>
+        </marker>
+        <marker id="arr-r" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+          <path d="M0,0 L0,6 L8,3 z" fill="#f87171"/>
+        </marker>
+        <marker id="arr-y" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto">
+          <path d="M0,0 L0,6 L8,3 z" fill="#fbbf24"/>
+        </marker>
+      </defs>
+      <!-- RN to ROOT -->
+      <line x1="900" y1="70" x2="740" y2="110" marker-end="url(#arr)"/>
+      <!-- ROOT to MAIN / AUTH -->
+      <line x1="720" y1="165" x2="720" y2="200" marker-end="url(#arr)"/>
+      <line x1="760" y1="150" x2="980" y2="200" marker-end="url(#arr)"/>
+      <!-- MAIN to TABS -->
+      <line x1="720" y1="235" x2="720" y2="270" marker-end="url(#arr)"/>
+      <!-- TABS to ASSISTED -->
+      <line x1="680" y1="305" x2="330" y2="350" marker-end="url(#arr)"/>
+      <!-- MAIN to screens -->
+      <line x1="700" y1="235" x2="130" y2="350" marker-end="url(#arr)"/>
+      <line x1="720" y1="235" x2="550" y2="350" marker-end="url(#arr)"/>
+      <line x1="720" y1="235" x2="130" y2="490" marker-end="url(#arr)"/>
+      <!-- AUTH to screens -->
+      <line x1="1000" y1="235" x2="340" y2="490" marker-end="url(#arr)"/>
+      <line x1="1000" y1="235" x2="540" y2="490" marker-end="url(#arr)"/>
+      <line x1="1000" y1="235" x2="720" y2="490" marker-end="url(#arr)"/>
+      <!-- ASSISTED to services -->
+      <line x1="200" y1="430" x2="140" y2="660" marker-end="url(#arr)"/>
+      <line x1="280" y1="430" x2="350" y2="660" marker-end="url(#arr)"/>
+      <line x1="230" y1="430" x2="120" y2="760" marker-end="url(#arr)"/>
+      <line x1="330" y1="430" x2="325" y2="760" marker-end="url(#arr)"/>
+      <!-- AR to STORE -->
+      <line x1="420" y1="800" x2="540" y2="730" marker-end="url(#arr)"/>
+      <!-- Services to Native -->
+      <line x1="130" y1="830" x2="130" y2="910" marker-end="url(#arr)"/>
+      <line x1="350" y1="720" x2="340" y2="910" marker-end="url(#arr)"/>
+      <line x1="120" y1="830" x2="545" y2="910" marker-end="url(#arr)"/>
+      <line x1="130" y1="760" x2="130" y2="1020" marker-end="url(#arr)"/>
+      <line x1="320" y1="830" x2="360" y2="1020" marker-end="url(#arr)"/>
+      <!-- NSW reads NPC -->
+      <path d="M470,1060 Q580,1000 545,960" stroke="#f472b6" stroke-dasharray="4 3" marker-end="url(#arr)" fill="none"/>
+      <!-- LOGIN to CTX -->
+      <line x1="390" y1="530" x2="740" y2="680" marker-end="url(#arr)"/>
+      <!-- CTX to ASYNC -->
+      <line x1="830" y1="690" x2="850" y2="690" marker-end="url(#arr)"/>
+      <!-- CTX to JWT -->
+      <line x1="740" y1="730" x2="740" y2="790" marker-end="url(#arr)"/>
+      <!-- JWT to GW -->
+      <line x1="820" y1="820" x2="950" y2="420" stroke="#fbbf24" marker-end="url(#arr-y)"/>
+      <!-- GW to services -->
+      <line x1="950" y1="420" x2="930" y2="460" marker-end="url(#arr)"/>
+      <line x1="1050" y1="395" x2="1160" y2="460" marker-end="url(#arr)"/>
+      <line x1="1080" y1="395" x2="1390" y2="460" marker-end="url(#arr)"/>
+      <line x1="950" y1="420" x2="910" y2="570" marker-end="url(#arr)"/>
+      <line x1="1000" y1="420" x2="1120" y2="570" marker-end="url(#arr)"/>
+      <line x1="1080" y1="420" x2="1330" y2="570" marker-end="url(#arr)"/>
+      <!-- OTP to REDIS -->
+      <line x1="910" y1="630" x2="900" y2="700" marker-end="url(#arr)"/>
+      <!-- To PG -->
+      <line x1="930" y1="630" x2="1100" y2="700" marker-end="url(#arr)"/>
+      <line x1="1120" y1="630" x2="1150" y2="700" marker-end="url(#arr)"/>
+      <line x1="1330" y1="630" x2="1200" y2="700" marker-end="url(#arr)"/>
+      <!-- Login/Register to GW -->
+      <line x1="340" y1="530" x2="820" y2="375" stroke="#22d3a0" marker-end="url(#arr-g)"/>
+      <line x1="540" y1="530" x2="820" y2="390" stroke="#22d3a0" marker-end="url(#arr-g)"/>
+      <!-- FITSVC to Expected -->
+      <line x1="1120" y1="640" x2="930" y2="920" stroke="#f87171" stroke-dasharray="5 4" marker-end="url(#arr-r)"/>
+      <line x1="1120" y1="640" x2="1160" y2="920" stroke="#f87171" stroke-dasharray="5 4" marker-end="url(#arr-r)"/>
+      <line x1="1200" y1="640" x2="1380" y2="920" stroke="#f87171" stroke-dasharray="5 4" marker-end="url(#arr-r)"/>
+      <line x1="1060" y1="640" x2="920" y2="1040" stroke="#f87171" stroke-dasharray="5 4" marker-end="url(#arr-r)"/>
+    </svg>
+  </div>
+  </div>
+  <div class="hint">Drag to pan · Scroll to zoom · Double-click to reset</div>
+</div>
+</div>
+
+<!-- ══════════════ AUTH FLOW ══════════════ -->
+<div id="panel-auth" class="panel">
+<div class="wrap" id="wrap-auth">
+  <div class="wlabel">AUTH AND USER FLOW</div>
+  <div class="canvas" id="canvas-auth">
+  <div class="diagram" id="diag-auth" style="width:1400px;height:1100px">
+
+    <!-- Actors row -->
+    <div class="node nav" style="left:60px;top:20px;width:160px;text-align:center" id="a-APP">React Native App</div>
+    <div class="node state" style="left:280px;top:20px;width:140px;text-align:center" id="a-AC">AuthContext</div>
+    <div class="node cloud" style="left:470px;top:20px;width:160px;text-align:center" id="a-API">FastAPI Gateway</div>
+    <div class="node cloud" style="left:680px;top:20px;width:140px;text-align:center" id="a-DB">PostgreSQL</div>
+    <div class="node cloud" style="left:870px;top:20px;width:120px;text-align:center" id="a-REDIS">Redis</div>
+
+    <!-- Section labels -->
+    <div style="position:absolute;left:20px;top:90px;font:600 11px/1 var(--mono);color:var(--muted);letter-spacing:1px">── REGISTRATION FLOW</div>
+    <div style="position:absolute;left:20px;top:380px;font:600 11px/1 var(--mono);color:var(--muted);letter-spacing:1px">── LOGIN FLOW</div>
+    <div style="position:absolute;left:20px;top:620px;font:600 11px/1 var(--mono);color:var(--muted);letter-spacing:1px">── OTP FLOW — AUDIOLOGIST ACCESS FOR FITTING MODE</div>
+    <div style="position:absolute;left:20px;top:910px;font:600 11px/1 var(--mono);color:var(--red);letter-spacing:1px">── TOKEN REFRESH — EXPECTED / NEEDS BUILDING</div>
+
+    <!-- Reg flow steps -->
+    <div class="node screen" style="left:30px;top:120px;width:940px;height:36px;text-align:left;padding:9px 13px">APP → API: POST /api/v1/auth/register — Body: first_name · last_name · email · password · roles · phone_number · oauth_provider:local</div>
+    <div class="node cloud" style="left:30px;top:175px;width:700px;height:36px;text-align:left;padding:9px 13px">API → DB: INSERT users with bcrypt-hashed password</div>
+    <div class="node cloud" style="left:30px;top:225px;width:500px;height:36px;text-align:left;padding:9px 13px">DB → API: user row created successfully</div>
+    <div class="node screen" style="left:30px;top:275px;width:940px;height:36px;text-align:left;padding:9px 13px">APP → API: POST /api/v1/auth/token — form-urlencoded: username=email · password · grant_type=password · X-Project-Api-Key header</div>
+    <div class="node cloud" style="left:30px;top:325px;width:800px;height:36px;text-align:left;padding:9px 13px">API: verify credentials · link project · encode JWT {user_id, project_id, exp:24h} → return access_token + refresh_token</div>
+
+    <!-- Login flow -->
+    <div class="node screen" style="left:30px;top:410px;width:900px;height:36px;text-align:left;padding:9px 13px">APP → API: POST /api/v1/auth/token — OAuth2 password grant. X-Project-Api-Key verified once. project_id encoded in JWT.</div>
+    <div class="node cloud" style="left:30px;top:460px;width:700px;height:36px;text-align:left;padding:9px 13px">API → DB: SELECT user WHERE email — bcrypt.verify password — return access_token + refresh_token</div>
+    <div class="node screen" style="left:30px;top:510px;width:860px;height:36px;text-align:left;padding:9px 13px">APP → API: GET /api/v1/users/me — Bearer token (no X-Project-Api-Key needed — project_id is in JWT)</div>
+    <div class="node cloud" style="left:30px;top:560px;width:600px;height:36px;text-align:left;padding:9px 13px">API → APP: id · email · roles · name · setup_completed — navigate to Dashboard</div>
+
+    <!-- OTP flow -->
+    <div class="node screen" style="left:30px;top:650px;width:900px;height:36px;text-align:left;padding:9px 13px">APP → API: POST /api/v1/audiologists/send-otp — Body: audiologistId · audiologistEmail · Bearer token</div>
+    <div class="node cloud" style="left:30px;top:700px;width:760px;height:36px;text-align:left;padding:9px 13px">API → Redis: SET otp:{audiologistId} = 6-digit code with TTL 300s — send email to audiologist</div>
+    <div class="node cloud" style="left:30px;top:750px;width:500px;height:36px;text-align:left;padding:9px 13px">API → APP: success: true · expiresIn: 300 — show OTPVerificationModal</div>
+    <div class="node screen" style="left:30px;top:800px;width:820px;height:36px;text-align:left;padding:9px 13px">APP → API: POST /api/v1/audiologists/verify-otp — Body: audiologistId · otp (6 digits entered by audiologist)</div>
+    <div class="node cloud" style="left:30px;top:850px;width:860px;height:36px;text-align:left;padding:9px 13px">API → Redis: GET otp:{audiologistId} — compare OTP — Response: success · connectionId · navigate to AudiologistFittingMode</div>
+
+    <!-- Token refresh (expected) -->
+    <div class="node expected" style="left:30px;top:940px;width:760px;height:36px;text-align:left;padding:9px 13px">APP → API: POST /api/v1/auth/refresh — Body: refresh_token — Response: new access_token + new refresh_token</div>
+    <div class="node expected" style="left:30px;top:990px;width:600px;height:36px;text-align:left;padding:9px 13px">API → DB: validate refresh token — issue new token pair — old refresh token invalidated</div>
+  </div>
+  </div>
+  <div class="hint">Drag to pan · Scroll to zoom · Double-click to reset</div>
+</div>
+</div>
+
+<!-- ══════════════ FITTING MODE ══════════════ -->
+<div id="panel-fitting" class="panel">
+<div class="wrap" id="wrap-fitting">
+  <div class="wlabel">FITTING MODE — DETAILED</div>
+  <div class="canvas" id="canvas-fitting">
+  <div class="diagram" id="diag-fitting" style="width:1600px;height:1100px">
+
+    <div class="node screen" style="left:680px;top:20px;width:240px" id="nf-ENTRY">AudiologistFittingMode<br>Entry Point</div>
+    <div class="node screen" style="left:630px;top:110px;width:340px" id="nf-GATE">OTP Auth Gate<br>Search audiologist — Send OTP email<br>Verify 6-digit code — 5 min expiry</div>
+    <div class="node screen" style="left:660px;top:220px;width:280px" id="nf-EAR">Ear Selector<br>Left Ear or Right Ear<br>Independent state per ear</div>
+
+    <!-- Left ear subgraph -->
+    <div class="sg screen-sg" style="left:20px;top:300px;width:560px;height:480px"><div class="sg-label">LEFT EAR — 12 SCREENS (HORIZONTAL SWIPE)</div></div>
+    <div class="node screen" style="left:40px;top:330px;width:200px">Screen 1 — 250 Hz Gain<br>-10 to +40 dB<br>Target gain input<br>Achievement checkbox</div>
+    <div class="node screen" style="left:260px;top:330px;width:130px">Screen 2<br>500 Hz</div>
+    <div class="node screen" style="left:410px;top:330px;width:130px">Screen 3<br>750 Hz</div>
+    <div class="node screen" style="left:40px;top:460px;width:130px">Screen 4<br>1000 Hz</div>
+    <div class="node screen" style="left:190px;top:460px;width:130px">Screen 5<br>1500 Hz</div>
+    <div class="node screen" style="left:340px;top:460px;width:130px">Screen 6<br>2000 Hz</div>
+    <div class="node screen" style="left:40px;top:560px;width:130px">Screen 7<br>3000 Hz</div>
+    <div class="node screen" style="left:190px;top:560px;width:130px">Screen 8<br>4000 Hz</div>
+    <div class="node screen" style="left:340px;top:560px;width:130px">Screen 9<br>6000 Hz</div>
+    <div class="node screen" style="left:40px;top:660px;width:200px">Screen 10 — 8000 Hz<br>Sound Adjustments 10 of 12</div>
+    <div class="node screen" style="left:260px;top:660px;width:160px">Screen 11<br>MPO Limit<br>0 to 100 dB<br>Safety enforced</div>
+    <div class="node screen" style="left:40px;top:760px;width:380px">Screen 12 — Compression Ratio<br>1.2 / 1.5 / 2.0 / 2.5 / 3.0 — Default 2.0<br>Save Details button always visible</div>
+
+    <!-- Right ear -->
+    <div class="sg screen-sg" style="left:640px;top:300px;width:400px;height:240px"><div class="sg-label">RIGHT EAR — 12 SCREENS (SAME STRUCTURE)</div></div>
+    <div class="node screen" style="left:660px;top:330px;width:200px">Screen 1 — 250 Hz Gain<br>Same structure as left ear</div>
+    <div class="node screen" style="left:660px;top:450px;width:360px">Screens 2 to 12 — Identical to left ear<br>Independent gain/MPO/compression values</div>
+
+    <!-- Lock + Save -->
+    <div class="node screen" style="left:100px;top:870px;width:240px" id="nf-LOCK-L">Lock Left Ear<br>leftEarLocked = true<br>Cannot modify without re-auth</div>
+    <div class="node screen" style="left:660px;top:600px;width:240px" id="nf-LOCK-R">Lock Right Ear<br>rightEarLocked = true</div>
+
+    <!-- Save API -->
+    <div class="sg expected-sg" style="left:900px;top:300px;width:680px;height:460px"><div class="sg-label">POST /api/v1/fitting/save — EXPECTED BUILD THIS</div></div>
+    <div class="node expected" style="left:920px;top:340px;width:640px">Request Body:<br>patientId (string) · audiologistId (string) · timestamp (ISO8601) · locked (true)<br>leftEar: gains {250:dB, 500:dB, 750:dB, 1000:dB, 1500:dB, 2000:dB, 3000:dB, 4000:dB, 6000:dB, 8000:dB}<br>mpo (0-100) · compression (1.2/1.5/2.0/2.5/3.0)<br>targets {250..8000 Hz from REM} · achieved {250..8000 Hz bool}<br>rightEar: same structure as leftEar</div>
+    <div class="node expected" style="left:920px;top:580px;width:300px">Response:<br>fittingId (string)<br>status (string)<br>savedAt (ISO8601)</div>
+
+    <!-- DSP -->
+    <div class="node service" style="left:900px;top:820px;width:300px" id="nf-DSP">Apply to DSP Engine<br>SwitchboardModule processes audio<br>Gains per frequency applied<br>MPO enforced as hard ceiling<br>Compression ratio per ear</div>
+
+    <!-- Patient controls -->
+    <div class="sg service-sg" style="left:1220px;top:820px;width:340px;height:180px"><div class="sg-label">PATIENT CONTROLS — CANNOT EXCEED FITTING</div></div>
+    <div class="node service" style="left:1240px;top:850px;width:140px">Volume<br>Offset from baseline<br>Never exceeds MPO</div>
+    <div class="node service" style="left:1240px;top:940px;width:140px">Pitch ±12 st<br>on top of fitting gains</div>
+    <div class="node service" style="left:1400px;top:850px;width:140px">Noise Cancel<br>0 to 100 pct<br>compression mult</div>
+
+    <!-- Restore -->
+    <div class="node expected" style="left:900px;top:700px;width:300px">GET /fitting/patient/:id<br>On app launch: fetch latest locked fitting<br>Restore DSP graph immediately<br>Patient hears correct fitting</div>
+  </div>
+  </div>
+  <div class="hint">Drag to pan · Scroll to zoom · Double-click to reset</div>
+</div>
+</div>
+
+<!-- ══════════════ AUDIO DSP ══════════════ -->
+<div id="panel-audio" class="panel">
+<div class="wrap" id="wrap-audio">
+  <div class="wlabel">AUDIO DSP PIPELINE</div>
+  <div class="canvas" id="canvas-audio">
+  <div class="diagram" id="diag-audio" style="width:1600px;height:900px">
+
+    <div class="node nav" style="left:60px;top:380px;width:200px">Microphone Input<br>Android AudioRecord<br>44100 Hz · PCM 16-bit<br>Stereo</div>
+    <div class="node service" style="left:320px;top:380px;width:220px">L/R Channel Split<br>SwitchboardModule<br>processAudio loop<br>AudioRecord.getMinBufferSize</div>
+
+    <!-- Left channel -->
+    <div class="sg service-sg" style="left:600px;top:60px;width:340px;height:560px"><div class="sg-label">LEFT CHANNEL</div></div>
+    <div class="node service" style="left:620px;top:90px;width:300px">10-Band EQ<br>Gains from AudiologistFitting<br>250 / 500 / 750 / 1000 / 1500<br>2000 / 3000 / 4000 / 6000 / 8000 Hz</div>
+    <div class="node service" style="left:620px;top:250px;width:300px">Compression<br>Ratio: 1.2 to 3.0 (from fitting)<br>Applied if sample abs &gt; 1000</div>
+    <div class="node service" style="left:620px;top:370px;width:300px">MPO Limiter<br>Hard ceiling from fitting data<br>Short.MAX_VALUE x mpo/100<br>Patient cannot exceed this</div>
+    <div class="node service" style="left:620px;top:490px;width:300px">Pitch Shift<br>PitchControlModule.pitchRatio (@Volatile)<br>Nearest-neighbour sample remap<br>ratio = 2 pow (semitones x 0.25 / 12)</div>
+
+    <!-- Right channel -->
+    <div class="sg service-sg" style="left:600px;top:660px;width:340px;height:200px"><div class="sg-label">RIGHT CHANNEL</div></div>
+    <div class="node service" style="left:620px;top:690px;width:300px">Same pipeline as Left Channel<br>10-Band EQ → Compression<br>MPO Limiter → Pitch Shift<br>Independent gain values per ear</div>
+
+    <!-- Merge + output -->
+    <div class="node service" style="left:1010px;top:380px;width:200px">L/R Merge<br>AudioTrack.write<br>outputBuffer ShortArray</div>
+    <div class="node nav" style="left:1270px;top:380px;width:220px">Audio Output<br>AudioRoutingModule<br>Bluetooth SCO / Wired / Speaker<br>User pref from AsyncStorage</div>
+
+    <!-- Patient layer -->
+    <div class="sg state-sg" style="left:60px;top:640px;width:500px;height:220px"><div class="sg-label">PATIENT CONTROL LAYER — APPLIED AT RUNTIME</div></div>
+    <div class="node state" style="left:80px;top:670px;width:180px">Volume<br>VolumeControlAPI<br>AudioManager.setStreamVolume<br>0 to 100 percent</div>
+    <div class="node state" style="left:280px;top:670px;width:200px">Pitch<br>PitchControlAPI<br>±12 semitones to ±3 dB<br>Updates @Volatile ratio live</div>
+    <div class="node state" style="left:80px;top:790px;width:200px">Noise Cancellation<br>0 to 100 percent<br>comp = 1.2 + (n/100) x 1.8</div>
+
+    <!-- SDK -->
+    <div class="sg native-sg" style="left:60px;top:140px;width:480px;height:250px"><div class="sg-label">SWITCHBOARD SDK .aar</div></div>
+    <div class="node native" style="left:80px;top:170px;width:200px">initialize(appId, secret)<br>OTP verify on first call<br>App ID: 693c6327...</div>
+    <div class="node native" style="left:300px;top:170px;width:220px">createAudioGraph(config)<br>leftEarGains[10]<br>rightEarGains[10]<br>compressionL/R · mpoL/R</div>
+    <div class="node native" style="left:80px;top:300px;width:200px">startGraph()<br>stopGraph()<br>destroyGraph()</div>
+
+    <svg class="arrows" style="width:1600px;height:900px">
+      <defs>
+        <marker id="a2" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L0,6 L8,3 z" fill="#3b82f6"/></marker>
+        <marker id="a2p" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L0,6 L8,3 z" fill="#f472b6"/></marker>
+        <marker id="a2o" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L0,6 L8,3 z" fill="#fb923c"/></marker>
+      </defs>
+      <line x1="260" y1="400" x2="320" y2="400" marker-end="url(#a2)"/>
+      <line x1="540" y1="390" x2="600" y2="200" marker-end="url(#a2)"/>
+      <line x1="540" y1="410" x2="600" y2="760" marker-end="url(#a2)"/>
+      <line x1="920" y1="200" x2="920" y2="260" marker-end="url(#a2)"/>
+      <line x1="920" y1="310" x2="920" y2="370" marker-end="url(#a2)"/>
+      <line x1="920" y1="430" x2="920" y2="490" marker-end="url(#a2)"/>
+      <line x1="920" y1="560" x2="1010" y2="410" marker-end="url(#a2)"/>
+      <line x1="920" y1="780" x2="1010" y2="430" marker-end="url(#a2)"/>
+      <line x1="1210" y1="400" x2="1270" y2="400" marker-end="url(#a2)"/>
+      <line x1="250" y1="760" x2="620" y2="530" stroke="#fb923c" stroke-dasharray="4 3" marker-end="url(#a2o)"/>
+      <line x1="380" y1="760" x2="620" y2="740" stroke="#fb923c" stroke-dasharray="4 3" marker-end="url(#a2o)"/>
+      <line x1="540" y1="400" x2="380" y2="390" stroke="#f472b6" stroke-dasharray="4 3" marker-end="url(#a2p)"/>
+    </svg>
+  </div>
+  </div>
+  <div class="hint">Drag to pan · Scroll to zoom · Double-click to reset</div>
+</div>
+</div>
+
+<!-- ══════════════ API ENDPOINTS ══════════════ -->
+<div id="panel-api" class="panel">
+<div class="wrap" id="wrap-api">
+  <div class="wlabel">API ENDPOINTS REFERENCE</div>
+  <div class="canvas" id="canvas-api">
+  <div class="diagram" id="diag-api" style="width:1600px;height:1200px">
+
+    <div class="node root" style="left:600px;top:20px;width:400px">Base URL: https://test-services.capemedtech.com<br>All requests: X-Project-Api-Key header<br>Protected routes: Authorization: Bearer token</div>
+
+    <!-- Auth group -->
+    <div class="sg screen-sg" style="left:20px;top:130px;width:420px;height:500px"><div class="sg-label">AUTH SERVICE — BUILT</div></div>
+    <div class="node screen" style="left:40px;top:160px;width:380px">POST /api/v1/auth/register<br>Content-Type: application/json<br>Body: first_name · last_name · email · password<br>roles · phone_number · oauth_provider<br>Response: status and email</div>
+    <div class="node screen" style="left:40px;top:310px;width:380px">POST /api/v1/auth/token<br>Content-Type: x-www-form-urlencoded<br>Body: username · password · grant_type=password<br>X-Project-Api-Key verified here only<br>Response: access_token · token_type</div>
+    <div class="node screen" style="left:40px;top:460px;width:180px">POST /auth/forgot-password<br>Body: email<br>Sends reset email</div>
+    <div class="node screen" style="left:240px;top:460px;width:180px">POST /auth/reset-password<br>Body: token<br>and new_password</div>
+    <div class="node expected" style="left:40px;top:570px;width:380px">POST /api/v1/auth/refresh — EXPECTED<br>Body: refresh_token<br>Response: new access_token + refresh_token</div>
+
+    <!-- User group -->
+    <div class="sg screen-sg" style="left:460px;top:130px;width:380px;height:360px"><div class="sg-label">USER SERVICE — BUILT</div></div>
+    <div class="node screen" style="left:480px;top:160px;width:340px">GET /api/v1/users/me<br>Bearer token<br>Response: id · email · roles · first_name<br>last_name · setup_completed · audiologist_id</div>
+    <div class="node screen" style="left:480px;top:290px;width:340px">PUT /api/v1/users/me<br>Body: updatable profile fields<br>Response: updated user object</div>
+    <div class="node screen" style="left:480px;top:390px;width:160px">GET /api/v1/settings<br>Bearer token<br>lang · mic · theme<br>font_size</div>
+    <div class="node screen" style="left:660px;top:390px;width:160px">PUT /api/v1/settings<br>Body: settings<br>object fields</div>
+
+    <!-- Audiologist group -->
+    <div class="sg screen-sg" style="left:860px;top:130px;width:720px;height:380px"><div class="sg-label">AUDIOLOGIST SERVICE — BUILT</div></div>
+    <div class="node screen" style="left:880px;top:160px;width:320px">GET /api/v1/audiologists/search<br>Query: ?query=name_or_email<br>Bearer token<br>Response: id · name · email · clinic</div>
+    <div class="node screen" style="left:1220px;top:160px;width:340px">POST /api/v1/audiologists/send-otp<br>Body: audiologistId · audiologistEmail<br>Stores in Redis TTL 300s<br>Emails 6-digit OTP to audiologist</div>
+    <div class="node screen" style="left:880px;top:310px;width:320px">POST /api/v1/audiologists/verify-otp<br>Body: audiologistId · otp<br>Checks Redis<br>Response: success · connectionId</div>
+    <div class="node screen" style="left:1220px;top:310px;width:340px">POST /audiologists/invite<br>Body: name · email<br>Invites audiologist not in system<br>GET /connection · DELETE /connection</div>
+
+    <!-- Fitting group - EXPECTED -->
+    <div class="sg expected-sg" style="left:20px;top:680px;width:1100px;height:480px"><div class="sg-label">FITTING SERVICE — EXPECTED BUILD THIS</div></div>
+    <div class="node expected" style="left:40px;top:720px;width:500px">POST /api/v1/fitting/save<br>Body: patientId · audiologistId · locked: true<br>leftEar: gains {250/500/750/1000/1500/2000/3000/4000/6000/8000 Hz in dB}<br>mpo (0-100) · compression (1.2/1.5/2.0/2.5/3.0)<br>targets {per freq from REM} · achieved {per freq bool}<br>rightEar: same structure<br>Response: fittingId · savedAt</div>
+    <div class="node expected" style="left:560px;top:720px;width:300px">GET /api/v1/fitting/patient/:id<br>Returns latest locked fitting<br>Used on app boot to restore DSP<br>Response: full fitting payload</div>
+    <div class="node expected" style="left:880px;top:720px;width:220px">GET /fitting/history/:id<br>All historical fittings<br>Paginated<br>Includes audiologist name</div>
+    <div class="node expected" style="left:40px;top:920px;width:400px">POST /api/v1/fitting/audit<br>Auto-called on every param change<br>Body: fittingId · field · oldVal · newVal<br>audiologistId · timestamp</div>
+    <div class="node expected" style="left:460px;top:920px;width:300px">PUT /fitting/:id/lock<br>Lock fitting permanently<br>Requires audiologist JWT<br>Cannot be undone without unlock</div>
+    <div class="node expected" style="left:780px;top:920px;width:300px">PUT /fitting/:id/unlock<br>Unlock for editing<br>Requires re-auth<br>Reason string required</div>
+
+    <!-- Notifications -->
+    <div class="sg expected-sg" style="left:1140px;top:680px;width:440px;height:200px"><div class="sg-label">NOTIFICATIONS — EXPECTED BUILD THIS</div></div>
+    <div class="node expected" style="left:1160px;top:720px;width:400px">POST /api/v1/notifications/push<br>FCM token + message<br>Triggers: fitting complete · OTP sent<br>OTP expiry warning</div>
+    <div class="node expected" style="left:1160px;top:840px;width:400px">GET /api/v1/notifications<br>List unread notifications for user<br>Mark as read endpoint</div>
+  </div>
+  </div>
+  <div class="hint">Drag to pan · Scroll to zoom · Double-click to reset</div>
+</div>
+</div>
+
+<div class="ftr">
+  <span>Enable v1.3 · React Native · Kotlin · FastAPI · PostgreSQL · Redis</span>
+  <span>Red dashed = backend needs to build · Green = already built</span>
+</div>
+<div class="toast" id="toast">Copied Mermaid source</div>
+
+<script>
+const PANELS = ['full','auth','fitting','audio','api'];
+const ST = {};
+PANELS.forEach(id => { ST[id] = {scale:1, x:0, y:0, dragging:false, sx:0, sy:0}; });
+let cur = 'full';
+
+// Init scale — fit content on load
+function initScale(id) {
+  const wrap = document.getElementById('wrap-'+id);
+  const diag = document.getElementById('diag-'+id);
+  if (!wrap || !diag) return;
+  const ww = wrap.clientWidth - 80;
+  const wh = wrap.clientHeight - 80;
+  const dw = parseInt(diag.style.width);
+  const dh = parseInt(diag.style.height);
+  const s = ST[id];
+  s.scale = Math.min(ww/dw, wh/dh, 0.85);
+  s.x = (wrap.clientWidth - dw * s.scale) / 2;
+  s.y = (wrap.clientHeight - dh * s.scale) / 2;
+  applyT(id);
+}
+
+function applyT(id) {
+  const s = ST[id];
+  const c = document.getElementById('canvas-'+id);
+  if (c) c.style.transform = `translate(${s.x}px,${s.y}px) scale(${s.scale})`;
+  if (id === cur) document.getElementById('zinfo').textContent = Math.round(s.scale*100)+'%';
+}
+
+function zoomAt(id, delta, cx, cy) {
+  const s = ST[id];
+  const ns = Math.max(0.1, Math.min(5, s.scale*(1+delta)));
+  const f = ns/s.scale;
+  s.x = cx - f*(cx - s.x);
+  s.y = cy - f*(cy - s.y);
+  s.scale = ns;
+  applyT(id);
+}
+
+function zoomIn()  { const r = document.getElementById('wrap-'+cur).getBoundingClientRect(); zoomAt(cur,  0.2, r.width/2, r.height/2); }
+function zoomOut() { const r = document.getElementById('wrap-'+cur).getBoundingClientRect(); zoomAt(cur, -0.2, r.width/2, r.height/2); }
+function resetView() { initScale(cur); }
+function fitScreen() {
+  const wrap = document.getElementById('wrap-'+cur);
+  const diag = document.getElementById('diag-'+cur);
+  if (!wrap || !diag) return;
+  const ww = wrap.clientWidth - 60;
+  const wh = wrap.clientHeight - 60;
+  const dw = parseInt(diag.style.width);
+  const dh = parseInt(diag.style.height);
+  const s = ST[cur];
+  s.scale = Math.min(ww/dw, wh/dh);
+  s.x = (wrap.clientWidth - dw*s.scale)/2;
+  s.y = (wrap.clientHeight - dh*s.scale)/2;
+  applyT(cur);
+}
+
+// Mouse drag
+PANELS.forEach(id => {
+  const wrap = document.getElementById('wrap-'+id);
+  if (!wrap) return;
+  wrap.addEventListener('mousedown', e => {
+    if (e.button !== 0) return;
+    const s = ST[id]; s.dragging=true; s.sx=e.clientX-s.x; s.sy=e.clientY-s.y;
+    wrap.classList.add('grabbing'); e.preventDefault();
+  });
+  wrap.addEventListener('wheel', e => {
+    e.preventDefault();
+    const r = wrap.getBoundingClientRect();
+    zoomAt(id, e.deltaY<0?0.1:-0.1, e.clientX-r.left, e.clientY-r.top);
+  }, {passive:false});
+  wrap.addEventListener('dblclick', () => initScale(id));
+
+  // Touch
+  let ltd = 0;
+  wrap.addEventListener('touchstart', e => {
+    const s = ST[id];
+    if (e.touches.length===1) { s.dragging=true; s.sx=e.touches[0].clientX-s.x; s.sy=e.touches[0].clientY-s.y; }
+    else if (e.touches.length===2) ltd = Math.hypot(e.touches[0].clientX-e.touches[1].clientX, e.touches[0].clientY-e.touches[1].clientY);
+    e.preventDefault();
+  }, {passive:false});
+  wrap.addEventListener('touchmove', e => {
+    const s = ST[id];
+    if (e.touches.length===1 && s.dragging) { s.x=e.touches[0].clientX-s.sx; s.y=e.touches[0].clientY-s.sy; applyT(id); }
+    else if (e.touches.length===2) {
+      const d = Math.hypot(e.touches[0].clientX-e.touches[1].clientX, e.touches[0].clientY-e.touches[1].clientY);
+      if (ltd>0) { const r=wrap.getBoundingClientRect(); zoomAt(id,(d-ltd)/300,(e.touches[0].clientX+e.touches[1].clientX)/2-r.left,(e.touches[0].clientY+e.touches[1].clientY)/2-r.top); }
+      ltd=d;
+    }
+    e.preventDefault();
+  }, {passive:false});
+  wrap.addEventListener('touchend', () => { ST[id].dragging=false; ltd=0; });
+});
+
+document.addEventListener('mousemove', e => {
+  PANELS.forEach(id => { const s=ST[id]; if(!s.dragging)return; s.x=e.clientX-s.sx; s.y=e.clientY-s.sy; applyT(id); });
+});
+document.addEventListener('mouseup', () => {
+  PANELS.forEach(id => { ST[id].dragging=false; const w=document.getElementById('wrap-'+id); if(w)w.classList.remove('grabbing'); });
+});
+
+function switchTab(id, btn) {
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.getElementById('panel-'+id).classList.add('active');
+  btn.classList.add('active');
+  cur = id;
+  document.getElementById('zinfo').textContent = Math.round(ST[id].scale*100)+'%';
+}
+
+// Mermaid-equivalent text per tab for copy
+const MERMAID_SRC = {
+  full: `flowchart TD\n  RN[Enable React Native Mobile App]\n  RN --> ROOT[RootNavigator]\n  ROOT -->|auth| MAIN[MainAppNavigator]\n  ROOT -->|unauth| AUTH[AuthNavigator]\n  MAIN --> TABS[BottomTabNavigator]\n  TABS --> ASSISTED[AssistedHearing]\n  MAIN --> FITTING[AudiologistFittingMode]\n  MAIN --> ADS[AudioDeviceSettings]\n  AUTH --> LOGIN[Login - POST /auth/token]\n  AUTH --> REGISTER[Register]\n  FITTING --> FIND[FindAudiologistModal]\n  FIND --> OTP[OTPVerificationModal]\n  ASSISTED --> SW[SwitchboardService]\n  ASSISTED --> VC[VolumeControlAPI]\n  ASSISTED --> PC[PitchControlAPI]\n  ASSISTED --> AR[AudioRoutingAPI]\n  AR --> STORE[AudioDeviceStorage]\n  SW --> SDK[SwitchboardSDK.aar]\n  VC --> NVC[VolumeControlModule]\n  PC --> NPC[PitchControlModule]\n  AR --> NAR[AudioRoutingModule]\n  LOGIN --> CTX[AuthContext] --> JWT[JWT Token] --> GW[API Gateway]\n  GW --> AUTHSVC & USERSVC & AUDIOSVC & OTPSVC & FITSVC\n  FITSVC -.build.-> E1[POST /fitting/save] & E2[GET /fitting/patient/id] & E3[audit] & E4[push]`,
+  auth: `sequenceDiagram\n  participant APP as React Native\n  participant API as FastAPI\n  participant DB as PostgreSQL\n  participant R as Redis\n  APP->>API: POST /auth/register\n  API->>DB: INSERT user (bcrypt)\n  APP->>API: POST /auth/token (form-urlencoded)\n  API-->>APP: access_token + refresh_token\n  APP->>API: GET /users/me\n  APP->>API: POST /audiologists/send-otp\n  API->>R: SET otp TTL 300s\n  APP->>API: POST /audiologists/verify-otp\n  API->>R: GET + compare OTP\n  API-->>APP: success + navigate to FittingMode`,
+  fitting: `flowchart TD\n  ENTRY[FittingMode] --> GATE[OTP Auth Gate]\n  GATE --> EAR[Ear Selector L/R]\n  EAR --> L1[250Hz] --> L2[500Hz] --> L3[750Hz] --> L4[1000Hz]\n  L4 --> L5[1500Hz] --> L6[2000Hz] --> L7[3000Hz] --> L8[4000Hz]\n  L8 --> L9[6000Hz] --> L10[8000Hz] --> L11[MPO 0-100dB] --> L12[Compression 1.2-3.0 + Save]\n  L12 -->|Save| LOCK[Lock Ear]\n  LOCK --> SAVE[POST /fitting/save - EXPECTED]\n  SAVE --> DSP[Apply to SwitchboardModule]`,
+  audio: `flowchart LR\n  MIC[Microphone AudioRecord 44100Hz] --> SPLIT[L/R Split SwitchboardModule]\n  SPLIT --> LG[10-Band EQ] --> LC[Compression] --> LMPO[MPO Limiter] --> LP[Pitch Shift @Volatile]\n  SPLIT --> RG[Right EQ] --> RC[Compression] --> RMPO[MPO] --> RP[Pitch]\n  LP & RP --> MERGE[AudioTrack.write] --> OUT[Output - BT/Wired/Speaker]\n  PATIENT[Volume/Pitch/Noise Controls] -.override.-> LG & RG`,
+  api: `flowchart TD\n  BASE[https://test-services.capemedtech.com] --> AUTH & USER & AUDIOLOGIST & FITTING & NOTIF\n  subgraph AUTH[Auth - BUILT]\n    POST_REG[POST /auth/register]\n    POST_TOKEN[POST /auth/token]\n    POST_REFRESH[POST /auth/refresh - EXPECTED]\n  end\n  subgraph FITTING[Fitting - EXPECTED]\n    POST_SAVE[POST /fitting/save]\n    GET_FITTING[GET /fitting/patient/:id]\n    POST_AUDIT[POST /fitting/audit]\n    LOCK[PUT /fitting/:id/lock]\n  end`
+};
+
+function copyMermaid() {
+  navigator.clipboard.writeText(MERMAID_SRC[cur] || '').then(() => {
+    const t = document.getElementById('toast'); t.classList.add('show');
+    setTimeout(()=>t.classList.remove('show'), 2200);
+  });
+}
+
+// Init all panels on load
+window.addEventListener('load', () => { PANELS.forEach(id => initScale(id)); });
+window.addEventListener('resize', () => { PANELS.forEach(id => initScale(id)); });
+</script>
+</body>
